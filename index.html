@@ -1133,15 +1133,18 @@ function trendCell(v, k) {
   if (v.m.panels.includes("MAST120") && it && it["패널"] === "MAST120") return { cls: 0, assumed: true };  // MAST 에 없음 = 음성
   return null;                                                                                           // 미검사
 }
+// 변화 = 직전 검사(그 항원을 측정한 가장 최근 검사) → 이번 검사
 function trendDirection(cells) {
-  const xs = cells.filter(c => c);
-  if (xs.length < 2) return { label: "", cls: "" };
-  const a = xs[0].cls, b = xs[xs.length - 1].cls;
+  const cur = cells[cells.length - 1];
+  if (!cur) return { label: "이번 미검사", cls: "" };
+  const prev = cells.slice(0, -1).reverse().find(c => c);
+  if (!prev) return { label: "", cls: "" };
+  const a = prev.cls, b = cur.cls;
   if (!a && b) return { label: "신규", cls: "up" };
   if (a && !b) return { label: "음성 전환", cls: "down" };
   if (b > a) return { label: `▲ ${a}→${b}`, cls: "up" };
   if (b < a) return { label: `▼ ${a}→${b}`, cls: "down" };
-  if (!a && !b) return { label: "일시 양성", cls: "" };   // 음성 → 양성 → 음성
+  if (!a && !b) return { label: "음성 유지", cls: "" };
   return { label: "유지", cls: "" };
 }
 function buildTrend(visits) {
@@ -1175,7 +1178,7 @@ function renderTrend(visits) {
       <div class="cmp-head">검사 추이 (전체 ${visits.length}회)
         <span class="sub">${esc(visits[0].start)} → ${esc(t.cur.start)} · 약 ${Math.round(span / 30.44)}개월</span></div>
       <div class="cmp-body">
-        <div class="tr-wrap"><table class="cmp-table tr-table"><thead><tr><th>항원</th>${head}<th>처음→지금</th></tr></thead>
+        <div class="tr-wrap"><table class="cmp-table tr-table"><thead><tr><th>항원</th>${head}<th>직전→이번</th></tr></thead>
           <tbody>${igeRow}${body || `<tr><td colspan="${idx.length + 2}" style="color:#888;">양성 항원 없음</td></tr>`}</tbody></table></div>
         <div class="cmp-note" style="color:#666;">숫자 = Class(아래 작은 숫자는 kU/L) · 음성 = 측정했으나 Class 0 · — = 그 검사에서 측정 안 함 · MAST와 CAP(특이 IgE)는 측정 방법이 달라 Class가 다르게 나올 수 있습니다.</div>
       </div>
@@ -1187,7 +1190,7 @@ function trendText(visits) {
   if (visits.some(v => v.m.iges.length)) L.push("Total IgE: " + visits.map(v => `${v.start} ${visitIgeText(v) || "-"}`).join(" → "));
   t.rows.forEach(r => L.push(`- ${r.k}: ` + r.cells.map((c, i) =>
     `${visits[i].start} ${!c ? "미검사" : !c.cls ? "음성" : `C${c.cls}${c.value != null ? `(${c.op || ""}${c.value})` : ""}`}`).join(" → ")
-    + (r.dir.label ? `  [처음→지금: ${r.dir.label}]` : "")));
+    + (r.dir.label ? `  [직전→이번: ${r.dir.label}]` : "")));
   return L.join("\n");
 }
 
@@ -2007,7 +2010,7 @@ async function runAIAnalysis({ notes = [], pastNotes = [], visit, numeric, multi
 
   // 섹션 번호를 상황에 맞게 이어 붙임
   const extra = [];
-  if (trend) extra.push([`검사 추이 (전체 ${nVisits}회)`, `[전체 검사 추이]에 있는 모든 검사를 사용해, 직전 검사와만 비교하지 말고 처음부터 지금까지의 흐름을 설명. 주요 항원(현재 Class 3 이상이거나 변화가 있는 항원)별로 꾸준히 오르는지·내려가는지·들쭉날쭉한지, 새로 생긴 감작과 음성으로 바뀐 항원, Total IgE 흐름을 정리. 한 번의 Class 1단계 변화는 검사 간 변동일 수 있으므로 여러 번 같은 방향일 때 의미 있게 해석. MAST와 CAP(특이 IgE)는 측정 방법이 달라 검사 종류가 바뀐 시점의 Class 차이는 조심해서 해석. 미검사는 변화로 해석하지 말 것. 관리 효과는 단정하지 말고 가능성으로 표현.`]);
+  if (trend) extra.push([`검사 추이 (전체 ${nVisits}회)`, `[전체 검사 추이]에서 직전 검사와 이번 검사를 비교하는 것을 중심으로 설명 (항원별 [직전→이번] 표시 참고). 주요 항원(현재 Class 3 이상이거나 직전 대비 변화가 있는 항원)별로 오른 것·내려간 것·새로 생긴 감작·음성으로 바뀐 항원, Total IgE 변화를 정리. 그 이전 검사들은 같은 방향 변화가 여러 번 이어졌는지 판단할 때만 짧게 참고. 한 번의 Class 1단계 변화는 검사 간 변동일 수 있으므로 여러 번 같은 방향일 때 의미 있게 해석. MAST와 CAP(특이 IgE)는 측정 방법이 달라 검사 종류가 바뀐 시점의 Class 차이는 조심해서 해석. 미검사는 변화로 해석하지 말 것. 관리 효과는 단정하지 말고 가능성으로 표현.`]);
   if (it) extra.push(["면역치료 경과", `[면역치료 정보]만 사용. 사용 중인 약과 기간, 약 변경 이력(이유 포함)을 정리하고, 진드기 수치 추이를 약 변경 전후로 구분해 설명. Dp/Df IgG 상승은 면역치료에 대한 면역 반응과 꾸준한 복용을 시사하는 보조 지표이고, 특이 IgE는 치료 초기에 일시적으로 오르다가 수년에 걸쳐 내려갈 수 있으므로 단기 상승을 치료 실패로 해석하지 말 것. 수치는 임상 효과와 일대일로 대응하지 않으며 증상 호전이 가장 중요함을 강조. 진행 중이면 다음 추적 검사(6~12개월 후)를 안내.`]);
 
   // 환자 이름·등록번호는 AI 에 보내지 않음 (분석에 불필요한 식별정보)
