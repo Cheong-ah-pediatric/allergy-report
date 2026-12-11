@@ -189,7 +189,7 @@ textarea:focus{border-color:var(--accent);background:#fff;}
    인쇄 스타일
 ──────────────────────────────────────── */
 @media print {
-  @page{size:A4 portrait;margin:12mm 12mm 12mm 12mm;}
+  @page{size:A4 portrait;margin:6mm;}
   body{background:#fff;}
   .app-header,.input-panel{display:none!important;}
   .app-body{display:block;}
@@ -1940,13 +1940,16 @@ async function generate(opts = {}) {
     ${iggE.length && !canCloud ? `<div class="neg-line">IgG (mg/L): ${iggE.map(e => `${esc(e.canon)} ${esc(valStr(e))}`).join(", ")}</div>` : ""}
     <div id="cmpSlot"></div>
     <div id="itSlot"></div>
+  `;
+
+  // 안내 문구는 AI 분석 페이지 맨 아래로 (첫 장 끝에 두면 넘칠 때 문구만 있는 빈 장이 생김)
+  const footerHTML = `
     <div class="rpt-footer">
       ${numeric ? "※ 특이 IgE Class 기준(kU/L): 0 &lt;0.35 · 1 0.35–0.7 · 2 0.7–3.5 · 3 3.5–17.5 · 4 17.5–50 · 5 50–100 · 6 ≥100<br>" : ""}
       ${multi ? "※ 같은 항원을 MAST와 특이 IgE(CAP)로 모두 측정한 경우 특이 IgE 결과로 등급을 표시하고 MAST 결과를 함께 적었습니다.<br>" : ""}
       ※ 본 결과는 알레르기 검사 결과를 바탕으로 한 안내 자료입니다. 교차반응 항목은 개인에 따라 다를 수 있으며, 실제 반응 여부는 담당 의사와 상담하세요.
     </div>
   `;
-
   const aiSectionHTML = `
     <div class="ai-section" id="aiSection">
       <div class="ai-section-header">
@@ -1962,7 +1965,7 @@ async function generate(opts = {}) {
   `;
 
   const el = $("report");
-  el.innerHTML = html + aiSectionHTML;
+  el.innerHTML = html + aiSectionHTML + footerHTML;
   el.style.display = "block";
   $("placeholder").style.display = "none";
   el.scrollIntoView({behavior:"smooth",block:"start"});
