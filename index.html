@@ -84,6 +84,19 @@ textarea:focus{border-color:var(--accent);background:#fff;}
   cursor:pointer;transition:all .15s;
 }
 .btn-print:hover{background:var(--accent-lt);}
+/* 가져갈 방 (인쇄물 구석에 표시) */
+.room-row{display:flex;align-items:center;gap:6px;}
+.room-lbl{font-size:11px;font-weight:600;color:var(--ink2);margin-right:2px;white-space:nowrap;}
+.room-btn{flex:1;padding:9px 4px;border:1.5px solid #d5d5d5;border-radius:7px;background:#fff;font-family:inherit;font-size:13px;font-weight:600;color:#555;cursor:pointer;transition:all .12s;}
+.room-btn:hover{border-color:#aaa;}
+.room-btn.sun.on{background:#fff3e0;border-color:#f39c12;color:#b35c00;}
+.room-btn.sky.on{background:#e8f2fc;border-color:#3b82c4;color:#1d5a94;}
+.room-btn.sprout.on{background:#eaf7ea;border-color:#3fa34d;color:#23702e;}
+.room-tag{display:inline-block;margin-top:6px;padding:3px 10px;border:2px solid;border-radius:6px;font-size:13px;font-weight:800;letter-spacing:1px;}
+.room-tag:empty{display:none;}
+.room-tag.sun{border-color:#f39c12;color:#b35c00;background:#fff3e0;}
+.room-tag.sky{border-color:#3b82c4;color:#1d5a94;background:#e8f2fc;}
+.room-tag.sprout{border-color:#3fa34d;color:#23702e;background:#eaf7ea;}
 .err{color:#c0392b;font-size:11px;background:#fdf0ef;border:1px solid #f5c6c3;border-radius:4px;padding:7px 9px;display:none;}
 
 /* ── 결과 패널 ── */
@@ -185,7 +198,9 @@ textarea:focus{border-color:var(--accent);background:#fff;}
   .ct{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   .summary{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   .rpt-head img{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .room-tag{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   * {font-size:10px!important;}
+  .room-tag{font-size:13px!important;}
   .rpt-title{font-size:14px!important;}
   .meta-val{font-size:12px!important;}
   .aname{font-size:11px!important;}
@@ -480,6 +495,11 @@ button.link{border:none;background:none;color:var(--accent);cursor:pointer;font-
 
     <div class="err" id="errMsg"></div>
     <button class="btn-gen" onclick="generate()">보고서 생성</button>
+    <div class="room-row"><span class="room-lbl">가져갈 방</span>
+      <button type="button" class="room-btn sun" data-room="햇님방" onclick="setRoom('햇님방')">☀ 햇님방</button>
+      <button type="button" class="room-btn sky" data-room="하늘방" onclick="setRoom('하늘방')">☁ 하늘방</button>
+      <button type="button" class="room-btn sprout" data-room="새싹방" onclick="setRoom('새싹방')">🌱 새싹방</button>
+    </div>
     <button class="btn-print" onclick="window.print()">🖨 인쇄 / PDF 저장</button>
     <button id="importBtn" class="imp-btn" style="display:none;" onclick="showImport()">📥 엑셀 일괄 업로드</button>
   </div>
@@ -1126,6 +1146,15 @@ function entryDetail(e, multi) {
 }
 
 // 추이표: 행 = 한 번이라도 양성이었던 항원, 열 = 방문(날짜순)
+// 가져갈 방: 버튼으로 고르면 보고서 구석에 바로 표시 (다시 누르면 해제, 등록번호 바뀌면 초기화)
+const ROOM_CLS = { "햇님방": "sun", "하늘방": "sky", "새싹방": "sprout" };
+let curRoom = "";
+function setRoom(r) {
+  curRoom = curRoom === r ? "" : r;
+  document.querySelectorAll(".room-btn").forEach(b => b.classList.toggle("on", b.dataset.room === curRoom));
+  const t = $("roomTag");
+  if (t) { t.textContent = curRoom; t.className = "room-tag " + (ROOM_CLS[curRoom] || ""); }
+}
 function trendCell(v, k) {
   const r = v.m.ige.get(k);
   if (r) return r;
@@ -1878,7 +1907,7 @@ async function generate(opts = {}) {
     <div id="cloudStatus" class="cloud-status no-print"></div>
     ${notices}
     <div class="rpt-head">
-      <div><img src="${LOGO_URI}" alt="청아소아청소년과"></div>
+      <div><img src="${LOGO_URI}" alt="청아소아청소년과"><br><span id="roomTag" class="room-tag ${ROOM_CLS[curRoom] || ""}">${esc(curRoom)}</span></div>
       <div class="rpt-head-right">
         <div class="rpt-title">${title}</div>
         <div class="rpt-meta">
@@ -2166,6 +2195,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   onPanelChange();
   $("panel").addEventListener("change", onPanelChange);
   $("pid").addEventListener("input", scheduleHistory);
+  $("pid").addEventListener("input", () => { if (curRoom) setRoom(curRoom); });   // 다른 환자로 바뀌면 방 선택 해제
   $("pname").addEventListener("input", () => { namePid = $("pid").value.trim(); });
   renderCloudBox();
   if (sb) {
