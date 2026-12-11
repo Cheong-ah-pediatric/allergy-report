@@ -89,6 +89,7 @@ textarea:focus{border-color:var(--accent);background:#fff;}
 .room-lbl{font-size:11px;font-weight:600;color:var(--ink2);margin-right:2px;white-space:nowrap;}
 .room-btn{flex:1;padding:9px 4px;border:1.5px solid #d5d5d5;border-radius:7px;background:#fff;font-family:inherit;font-size:13px;font-weight:600;color:#555;cursor:pointer;transition:all .12s;}
 .room-btn:hover{border-color:#aaa;}
+.room-ico{width:17px;height:12px;vertical-align:-1px;}
 .room-btn.sun.on{background:#fff3e0;border-color:#f39c12;color:#b35c00;}
 .room-btn.sky.on{background:#e8f2fc;border-color:#3b82c4;color:#1d5a94;}
 .room-btn.sprout.on{background:#eaf7ea;border-color:#3fa34d;color:#23702e;}
@@ -497,7 +498,7 @@ button.link{border:none;background:none;color:var(--accent);cursor:pointer;font-
     <button class="btn-gen" onclick="generate()">보고서 생성</button>
     <div class="room-row"><span class="room-lbl">가져갈 방</span>
       <button type="button" class="room-btn sun" data-room="햇님방" onclick="setRoom('햇님방')">☀ 햇님방</button>
-      <button type="button" class="room-btn sky" data-room="하늘방" onclick="setRoom('하늘방')">☁ 하늘방</button>
+      <button type="button" class="room-btn sky" data-room="하늘방" onclick="setRoom('하늘방')"><svg class="room-ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M6.5 15h11a4.5 4.5 0 0 0 .6-8.96A6 6 0 0 0 6.6 5.2 5 5 0 0 0 6.5 15z" fill="#7cc4f0" stroke="#3b82c4" stroke-width="1.2"/></svg> 하늘방</button>
       <button type="button" class="room-btn sprout" data-room="새싹방" onclick="setRoom('새싹방')">🌱 새싹방</button>
     </div>
     <button class="btn-print" onclick="window.print()">🖨 인쇄 / PDF 저장</button>
