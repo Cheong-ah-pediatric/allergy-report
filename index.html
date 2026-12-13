@@ -284,6 +284,7 @@ textarea:focus{border-color:var(--accent);background:#fff;}
 
 @media print {
   .ai-section { border: 1px solid #ccc; margin-top: 12px; page-break-before: always; }
+  .ai-section.same-page { page-break-before: auto; }   /* 양성 항원 없음 = 결과가 짧으니 한 장에 이어서 */
   .ai-section-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .ai-spinner { display: none; }
 }
@@ -1951,7 +1952,7 @@ async function generate(opts = {}) {
     </div>
   `;
   const aiSectionHTML = `
-    <div class="ai-section" id="aiSection">
+    <div class="ai-section${pos.length ? "" : " same-page"}" id="aiSection">
       <div class="ai-section-header">
         <span class="ai-badge">AI</span>
         <span class="ai-title">검사 결과 분석 및 권고사항</span>
