@@ -1292,38 +1292,80 @@ function fmtVal(r) {
 }
 
 const SER_COLOR = ["#2d5a8e", "#e67e22"];
+// 글자 폭 대략 계산(한글=글자 크기, 숫자·영문=0.6배) + 겹침 판정
+function textW(str, fs) { let w = 0; for (const ch of String(str)) w += ch.charCodeAt(0) > 0x2e80 ? fs : fs * 0.6; return w; }
+function boxHit(a, b) { return a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2; }
 function trendChart(title, ser, rows, courses, byClass) {
   const yv = r => byClass ? r.cls : r.value;   // IgE 는 Class(MAST·특이 IgE 공통 축), IgG 는 수치
   const pts = ser.map(([c, l]) => ({ l, p: rows.filter(x => x.v[c] && yv(x.v[c]) != null)
     .map(x => ({ d: +new Date(x.t.test_date), y: yv(x.v[c]), date: x.t.test_date })) }));
   if (!pts.some(s => s.p.length >= 2)) return "";
   const all = pts.flatMap(s => s.p);
-  const W = 330, H = 150, L = 34, R = 10, T = 18, B = 24;
+  const W = 330, L = 34, R = 10, PX = 10, FS = 8, XFS = 7.5;
   const x0 = Math.min(...all.map(p => p.d)); let x1 = Math.max(...all.map(p => p.d)); if (x1 === x0) x1 = x0 + 1;
+  const X = d => L + PX + (d - x0) / (x1 - x0) * (W - L - R - 2 * PX);   // 양 끝 점이 축·테두리에 붙지 않게 안쪽 여백
+  // ① 치료 시작·중단 세로선 라벨: 오른쪽에 붙이되 넘치면 선 왼쪽으로, 서로 겹치면 윗줄로
+  const mk = [];
+  courses.forEach(c => { const d = +new Date(c.start_date); if (d >= x0 && d <= x1) mk.push({ x: X(d), text: `${c.drug} 시작`, color: "#5b4a8e", stroke: "#5b4a8e", dash: "3,3" }); });
+  courses.filter(c => c.end_date && !courses.some(n => n !== c && n.start_date === c.end_date)   // 다음 약 없이 끝난 지점 = 중단·완료
+      && +new Date(c.end_date) >= x0 && +new Date(c.end_date) <= x1)
+    .forEach(c => mk.push({ x: X(+new Date(c.end_date)), text: isDoneCourse(c) ? "완료" : "중단", color: "#888", stroke: "#999", dash: "2,3" }));
+  mk.sort((a, b) => a.x - b.x);
+  const mRows = [];
+  mk.forEach(m => {
+    const w = textW(m.text, FS);
+    let lx = m.x + 2; if (lx + w > W - 1) lx = m.x - 2 - w; if (lx < 1) lx = 1;
+    let r = 0; while ((mRows[r] || []).some(b => lx < b.x2 + 3 && b.x1 < lx + w + 3)) r++;
+    (mRows[r] = mRows[r] || []).push({ x1: lx, x2: lx + w });
+    Object.assign(m, { lx, w, row: r });
+  });
+  // ② x축 날짜: 최근 검사부터 두 줄에 번갈아 배치, 두 줄 다 막히면 그 날짜 글자만 생략(점은 그대로)
+  const dates = [...new Set(all.map(p => p.date))].sort().reverse();
+  const xRows = [[], []], xl = [];
+  dates.forEach(dt => {
+    const t = dt.slice(2, 7), w = textW(t, XFS);
+    let cx = X(+new Date(dt)); cx = Math.min(Math.max(cx, w / 2 + 1), W - w / 2 - 1);
+    const r = [0, 1].find(k => !xRows[k].some(b => cx - w / 2 < b.x2 + 2 && b.x1 < cx + w / 2 + 2));
+    if (r == null) return;
+    xRows[r].push({ x1: cx - w / 2, x2: cx + w / 2 }); xl.push({ t, cx, r });
+  });
+  const nM = Math.max(1, mRows.length), nX = xRows[1].length ? 2 : 1;
+  const T = 18 + (nM - 1) * 10, B = 24 + (nX - 1) * 9, H = 150 + (nM - 1) * 10 + (nX - 1) * 9;
   const ymax = byClass ? 6.5 : Math.max(...all.map(p => p.y)) * 1.15 || 1;
-  const X = d => L + (d - x0) / (x1 - x0) * (W - L - R), Y = y => H - B - (y / ymax) * (H - B - T);
+  const Y = y => H - B - (y / ymax) * (H - B - T);
   const ticks = byClass ? [0, 2, 4, 6] : [0, ymax / 2, ymax];
   const grid = ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#eee"/>
     <text x="${L - 4}" y="${Y(t) + 3}" text-anchor="end" font-size="8" fill="#999">${+t.toFixed(1)}</text>`).join("");
-  const marks = courses.filter(c => { const d = +new Date(c.start_date); return d >= x0 && d <= x1; }).map(c => {
-    const x = X(+new Date(c.start_date));
-    return `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B}" stroke="#5b4a8e" stroke-dasharray="3,3"/>
-      <text x="${x + 2}" y="${T - 4}" font-size="8" fill="#5b4a8e">${esc(c.drug)} 시작</text>`;
-  }).join("") + courses.filter(c => c.end_date && !courses.some(n => n !== c && n.start_date === c.end_date)
-      && +new Date(c.end_date) >= x0 && +new Date(c.end_date) <= x1).map(c => {   // 다음 약 없이 끝난 지점 = 중단·완료
-    const x = X(+new Date(c.end_date));
-    return `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B}" stroke="#999" stroke-dasharray="2,3"/>
-      <text x="${x - 2}" y="${T - 4}" font-size="8" fill="#888" text-anchor="end">${isDoneCourse(c) ? "완료" : "중단"}</text>`;
-  }).join("");
-  const line = (s, i) => s.p.length ? `<polyline fill="none" stroke="${SER_COLOR[i]}" stroke-width="${i ? 5 : 2}" stroke-opacity="${i ? 0.45 : 1}"
+  const mBoxes = mk.map(m => ({ x1: m.lx - 1, x2: m.lx + m.w + 1, y1: T - 4 - m.row * 10 - FS * 0.85, y2: T - 4 - m.row * 10 + 2 }));
+  const marks = mk.map(m => `<line x1="${m.x}" x2="${m.x}" y1="${T}" y2="${H - B}" stroke="${m.stroke}" stroke-dasharray="${m.dash}"/>
+      <text x="${m.lx}" y="${T - 4 - m.row * 10}" font-size="${FS}" fill="${m.color}" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" paint-order="stroke">${esc(m.text)}</text>`).join("");
+  const lines = pts.map((s, i) => [s, i]).reverse().map(([s, i]) => s.p.length ? `<polyline fill="none" stroke="${SER_COLOR[i]}" stroke-width="${i ? 5 : 2}" stroke-opacity="${i ? 0.45 : 1}"
       stroke-linecap="round" stroke-linejoin="round" points="${s.p.map(p => `${X(p.d)},${Y(p.y)}`).join(" ")}"/>` + s.p.map(p =>
-      `<circle cx="${X(p.d)}" cy="${Y(p.y)}" r="${i ? 3.5 : 2.5}" fill="${SER_COLOR[i]}"/>
-       <text x="${X(p.d)}" y="${i ? Y(p.y) + 12 : Y(p.y) - 6}" text-anchor="middle" font-size="8" fill="${SER_COLOR[i]}">${p.y}</text>`).join("") : "";
-  const lines = pts.map((s, i) => [s, i]).reverse().map(([s, i]) => line(s, i)).join("");
-  const xl = [...new Set(all.map(p => p.date))].map(dt =>
-    `<text x="${X(+new Date(dt))}" y="${H - B + 12}" text-anchor="middle" font-size="7.5" fill="#888">${dt.slice(2, 7)}</text>`).join("");
+      `<circle cx="${X(p.d)}" cy="${Y(p.y)}" r="${i ? 3.5 : 2.5}" fill="${SER_COLOR[i]}"/>`).join("") : "").join("");
+  // ③ 점 수치: 같은 날짜에서 값이 큰 쪽은 위, 작은 쪽은 아래(같으면 Dp 위). 겹치면 반대쪽, 그래도 막히면 생략(값은 위 표에 있음, 최근 검사는 항상 표시)
+  const dots = pts.flatMap((s, i) => s.p.map(p => ({ ...p, i, cx: X(p.d), cy: Y(p.y) })));
+  const placed = [...mBoxes, ...xl.map(o => { const w = textW(o.t, XFS); return { x1: o.cx - w / 2 - 1, x2: o.cx + w / 2 + 1, y1: H - B + 12 + o.r * 9 - XFS * 0.85, y2: H }; })];
+  const dotBox = q => ({ x1: q.cx - 3.5, x2: q.cx + 3.5, y1: q.cy - 3.5, y2: q.cy + 3.5 });
+  const lastD = Math.max(...dots.map(q => q.d)), labels = [];
+  [...new Set(dots.map(q => q.d))].sort((a, b) => b - a).forEach(d => {
+    const g = dots.filter(q => q.d === d).sort((a, b) => b.y - a.y || a.i - b.i);
+    g.forEach((q, k) => {
+      const txt = String(q.y), w = textW(txt, FS);
+      const up = g.length > 1 ? k === 0 : q.i === 0;
+      const cand = { up: [q.cx, q.cy - 6, "middle"], dn: [q.cx, q.cy + FS + 3.5, "middle"] };
+      const order = up ? ["up", "dn"] : ["dn", "up"];
+      const box = ([x, y, a]) => { const bx = a === "middle" ? x - w / 2 : a === "end" ? x - w : x; return { x1: bx - 1, x2: bx + w + 1, y1: y - FS * 0.85, y2: y + 1.5 }; };
+      const ok = c => { const bb = box(c); return bb.x1 >= L - 2 && bb.x2 <= W && bb.y1 >= 0 && bb.y2 <= H && !placed.some(o => boxHit(bb, o)) && !dots.some(o => o !== q && boxHit(bb, dotBox(o))); };
+      let pick = order.find(k2 => ok(cand[k2]));
+      if (!pick && d === lastD) pick = order[0];
+      if (!pick) return;
+      const c = cand[pick]; placed.push(box(c));
+      labels.push(`<text x="${c[0]}" y="${c[1]}" text-anchor="${c[2]}" font-size="${FS}" fill="${SER_COLOR[q.i]}" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" paint-order="stroke">${esc(txt)}</text>`);
+    });
+  });
+  const xlab = xl.map(o => `<text x="${o.cx}" y="${H - B + 12 + o.r * 9}" text-anchor="middle" font-size="${XFS}" fill="#888">${o.t}</text>`).join("");
   const legend = pts.map((s, i) => `<span style="color:${SER_COLOR[i]}">● ${s.l}</span>`).join(" ");
-  return `<div class="it-chart"><div class="t">${title} ${legend}</div><svg viewBox="0 0 ${W} ${H}" width="100%">${grid}${marks}${lines}${xl}</svg></div>`;
+  return `<div class="it-chart"><div class="t">${title} ${legend}</div><svg viewBox="0 0 ${W} ${H}" width="100%">${grid}${marks}${lines}${labels.join("")}${xlab}</svg></div>`;
 }
 
 function renderITSection(courses, rows) {
