@@ -2110,7 +2110,7 @@ async function runAIAnalysis({ notes = [], pastNotes = [], visit, numeric, multi
   aiBody.innerHTML = '<div class="ai-spinner"></div> AI가 검사 결과를 분석 중입니다...';
 
   const ige = visitIgeText(visit, true);
-  // 설하면역치료 권고 대상: 집먼지진드기(Dp/Df)가 Class 3 이상이고, 진드기보다 높은 등급의 다른 항원이 없을 때만(진드기가 주된 원인)
+  // 설하면역치료: 진드기 Class 3 이상이 대상. 진드기가 가장 높으면 권고, 더 높은 다른 항원이 있으면 '고려 가능'으로만, Class 1~2 면 언급 안 함
   const isMite = e => /^집먼지진드기\((Dp|Df)\)$/.test(e.canon || e.name || "");
   const miteMax = Math.max(0, ...pos.filter(isMite).map(e => +e.cls || 0));
   const otherTop = pos.filter(e => !isMite(e) && (+e.cls || 0) > miteMax).map(e => `${e.canon || e.name} Class ${e.cls}`);
@@ -2154,7 +2154,7 @@ async function runAIAnalysis({ notes = [], pastNotes = [], visit, numeric, multi
       : !miteMax ? "집먼지진드기(Dp/Df) 양성이 없으므로 설하면역치료 언급 금지."
       : slitFit ? `집먼지진드기가 Class ${miteMax}로 이번 검사의 주된 항원임: 설하면역치료는 집먼지진드기 알레르기의 근본적 치료법으로 3~5년 복용 시 알레르기 반응 자체를 줄여주며 소아 천식 예방 효과도 있음을 안내하고, 본원 처방 가능함을 언급할 것.`
       : miteMax <= 2 ? `집먼지진드기가 Class ${miteMax}로 낮은 단계이므로 설하면역치료를 권하거나 소개하지 말 것(언급 금지). 진드기는 4번 생활 관리(침구 세탁·습도 조절) 수준으로만 안내.`
-      : `집먼지진드기(Class ${miteMax})보다 높은 등급의 다른 항원(${otherTop.join(", ")})이 있어 진드기가 주된 원인이라고 보기 어려움. 설하면역치료를 권하지 말 것. 5번에서 언급한다면 "진드기 외 다른 항원 반응도 있어 치료가 맞는지는 증상과 함께 진료 때 상의" 한 문장으로만.`}
+      : `집먼지진드기가 Class ${miteMax}로 의미 있는 감작이지만, 더 높은 등급의 다른 항원(${otherTop.join(", ")})도 있음. 5번에서 설하면역치료(3~5년 복용하는 집먼지진드기 치료, 본원 처방 가능)를 "고려해 볼 수 있다" 정도로 소개하고, 진드기 외 항원 반응도 함께 있어 치료가 맞는지는 증상과 함께 진료 때 상의하도록 안내. 단정적으로 권하지 말 것.`}
 - 콜린성두드러기: ${cholinergic
       ? `해당함 (Total IgE ${igeMax} IU/mL로 ${CHOLINERGIC_IGE} 이상이고 모든 항원이 Class 2 이하). 5번 항목에서 "콜린성두드러기의 가능성이 있으니 주의가 필요하다"고 안내하고 (운동·더위·목욕·긴장으로 땀이 날 때 생기는 작은 두드러기), 알레르기 성향이 있으면 시원하고 일정한 실내 온도와 목욕 후 보습이 중요하다는 점을 4번 생활 관리에서 다시 한번 강조할 것. 진단을 단정하지 말 것.`
       : "해당하지 않음. 콜린성두드러기 언급 금지."}
