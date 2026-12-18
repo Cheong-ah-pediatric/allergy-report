@@ -551,6 +551,23 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 // AI 응답은 HTML로 넣으므로 스크립트·이벤트 속성 제거
+// 진드기 음성·Class 1~2 인데 AI 가 '면역치료'를 언급하면 그 문장만 지움(빈 문단·항목은 통째로)
+function stripITMention(html) {
+  const box = document.createElement("div"); box.innerHTML = html;
+  box.querySelectorAll("p, li").forEach(el => {
+    if (!/면역\s*치료|면역요법/.test(el.textContent)) return;
+    if (el.querySelector("p, li, ul, ol")) return;
+    const parts = el.innerHTML.split(/(?<=[.。?!])\s+/);
+    const kept = parts.filter(x => !/면역\s*치료|면역요법/.test(x.replace(/<[^>]+>/g, "")));
+    if (kept.length && kept.join(" ").replace(/<[^>]+>/g, "").trim()) el.innerHTML = kept.join(" "); else el.remove();
+  });
+  box.querySelectorAll("h3, h4, strong, b").forEach(el => {
+    if (/면역\s*치료|면역요법/.test(el.textContent) && el.tagName !== "H3") {
+      const blk = el.closest("p, li"); (blk || el).remove();
+    }
+  });
+  return box.innerHTML;
+}
 function sanitizeAI(html) {
   return String(html)
     .replace(/<(script|style|iframe|object|embed)\b[\s\S]*?<\/\1\s*>/gi, "")
@@ -2115,6 +2132,7 @@ async function runAIAnalysis({ notes = [], pastNotes = [], visit, numeric, multi
   const miteMax = Math.max(0, ...pos.filter(isMite).map(e => +e.cls || 0));
   const otherTop = pos.filter(e => !isMite(e) && (+e.cls || 0) > miteMax).map(e => `${e.canon || e.name} Class ${e.cls}`);
   const slitFit = miteMax >= 3 && !otherTop.length;
+  const noIT = miteMax <= 2 && !onIT && itSt.kind === "none";   // 면역치료 언급 자체를 막는 경우
   const byCls = {};
   pos.forEach(e => (byCls[e.cls] = byCls[e.cls] || []).push(e));
   const lines = Object.keys(byCls).map(Number).sort((a, b) => b - a)
@@ -2198,7 +2216,7 @@ Class 3 이상 항원 위주로 왜 중요한지 설명
 식이 조절, 환경 관리, 계절별 주의사항 등 구체적 실천 방법
 
 <h3>5. 추가 검사 또는 치료 고려사항</h3>
-면역치료 대상 가능성, 추적 검사 권고 등${extra.map(([t, d], i) => `
+${noIT ? "추적 검사 권고 등 (면역치료는 언급하지 말 것)" : "면역치료 대상 가능성, 추적 검사 권고 등"}${extra.map(([t, d], i) => `
 
 <h3>${6 + i}. ${t}</h3>
 ${d}`).join("")}`;
@@ -2208,6 +2226,7 @@ ${d}`).join("")}`;
     // 코드블록 래퍼 제거 (```html ... ``` 또는 ``` ... ```)
     text = text.replace(/^```html\s*/i, "").replace(/^```\s*/i, "").replace(/\s*```$/i, "");
     text = sanitizeAI(text);
+    if (noIT) text = stripITMention(text);
     if (truncated) text += '<div class="ai-error">⚠ 분석이 너무 길어 끝부분이 잘렸습니다. "AI 재분석"을 눌러 다시 시도해 주세요.</div>';
     aiBody.className = "ai-body";
     aiBody.innerHTML = text;
