@@ -551,6 +551,18 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 // AI 응답은 HTML로 넣으므로 스크립트·이벤트 속성 제거
+// 침구 세탁 온도를 60℃로 통일 (세탁·빨래 문장 안의 온도만, 55~60℃ 같은 범위도)
+function fixWashTemp(html) {
+  const box = document.createElement("div"); box.innerHTML = html;
+  box.querySelectorAll("p, li").forEach(el => {
+    if (el.querySelector("p, li, ul, ol")) return;
+    if (!/세탁|빨래|빨아/.test(el.textContent)) return;
+    el.innerHTML = el.innerHTML.replace(/(?:섭씨\s*)?\d{2}(?:\s*(?:℃|°\s*C|도))?\s*[~\-–]\s*\d{2}\s*(?:℃|°\s*C|도|'C|’C)(?:\s*이상)?|(?:섭씨\s*)?\d{2}\s*(?:℃|°\s*C|도|'C|’C)(?:\s*이상)?/g,
+      m => Math.max(...m.match(/\d{2}/g).map(Number)) >= 40 ? "60℃ 이상" : m);   // 실내 온도(20도 등)는 그대로
+  });
+  return box.innerHTML;
+}
+
 // 진드기 음성·Class 1~2 인데 AI 가 '면역치료'를 언급하면 그 문장만 지움(빈 문단·항목은 통째로)
 function stripITMention(html) {
   const box = document.createElement("div"); box.innerHTML = html;
@@ -2182,6 +2194,7 @@ async function runAIAnalysis({ notes = [], pastNotes = [], visit, numeric, multi
 - 계란 알레르기가 있어도 독감 등 예방접종은 접종 가능함. 백신 회피를 권하지 말 것.
 - 결과에 CCD가 있으면 1번 항목에서 꽃가루·과일·채소·견과류 등 식물성 항원 결과가 CCD 때문에 실제보다 높게(위양성) 나올 수 있음을 언급할 것. CCD가 없으면 CCD 언급 금지.
 - 생선(대구·연어 등)과 조개류(홍합·굴 등)는 서로 교차반응하지 않음.
+- 집먼지진드기 침구 세탁 안내는 반드시 이 문구 그대로 쓸 것: "60℃ 이상의 온수에서 빨래한 후 찬물로 헹궈내기. 세제는 사용할 필요 없음." 다른 온도(55℃ 등)나 세제 관련 다른 안내를 쓰지 말 것.
 - 아래 제공된 수치는 바꾸지 말고 그대로 인용할 것.
 
 ${multi ? `같은 시기(${visitDate(visit)})에 시행한 MAST와 특이 IgE(CAP) 검사를 하나의 검사로 합친 결과입니다. 같은 항원을 두 방법으로 측정했으면 특이 IgE 결과를 대표로 하고 MAST 결과를 괄호에 함께 적음 — 두 방법은 측정법이 달라 Class가 다를 수 있으니 하나의 결과로 종합해 해석할 것. 수치 단위 kU/L.` : numeric ? "특이 IgE(개별 항목) 알레르기 검사 결과입니다. 수치 단위 kU/L." : "MAST 알레르기 검사 결과입니다."}${ige ? ` Total IgE: ${ige} (기준: 100 IU/mL 미만 정상).` : ""}
@@ -2227,6 +2240,7 @@ ${d}`).join("")}`;
     text = text.replace(/^```html\s*/i, "").replace(/^```\s*/i, "").replace(/\s*```$/i, "");
     text = sanitizeAI(text);
     if (noIT) text = stripITMention(text);
+    text = fixWashTemp(text);
     if (truncated) text += '<div class="ai-error">⚠ 분석이 너무 길어 끝부분이 잘렸습니다. "AI 재분석"을 눌러 다시 시도해 주세요.</div>';
     aiBody.className = "ai-body";
     aiBody.innerHTML = text;
